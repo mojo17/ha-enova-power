@@ -2,6 +2,7 @@
   "domain": "enova_power",
   "name": "Enova Power",
   "after_dependencies": ["recorder"],
+  "categories": ["energy.meters_monitoring", "energy.energy_prices"],
   "codeowners": ["@mojo17"],
   "config_flow": true,
   "documentation": "https://github.com/mojo17/ha-enova-power",
