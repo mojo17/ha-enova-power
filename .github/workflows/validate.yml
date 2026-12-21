@@ -4,21 +4,28 @@ on:
   push:
   pull_request:
   schedule:
-    - cron: "30 4 * * 1"
+    # Each job checks which cron fired (github.event.schedule): the pinned
+    # jobs run weekly, the canary daily so it sees every HA beta.
+    - cron: "30 4 * * 1"   # weekly: hassfest, hacs, tests
+    - cron: "45 5 * * *"   # daily: canary
   workflow_dispatch: {}
 
 jobs:
   hassfest:
     # These actions use GitHub-hosted images / APIs and don't run on Gitea
     # Actions; gate to GitHub so the Gitea mirror doesn't fail them.
-    if: ${{ github.server_url == 'https://github.com' }}
+    if: >-
+      ${{ github.server_url == 'https://github.com'
+      && github.event.schedule != '45 5 * * *' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
       - uses: home-assistant/actions/hassfest@master
 
   hacs:
-    if: ${{ github.server_url == 'https://github.com' }}
+    if: >-
+      ${{ github.server_url == 'https://github.com'
+      && github.event.schedule != '45 5 * * *' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -27,7 +34,9 @@ jobs:
           category: integration
 
   tests:
-    if: ${{ github.server_url == 'https://github.com' }}
+    if: >-
+      ${{ github.server_url == 'https://github.com'
+      && github.event.schedule != '45 5 * * *' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -41,3 +50,29 @@ jobs:
       - run: python -m pip install --upgrade pip
       - run: pip install -r requirements_test.txt
       - run: pytest --cov=custom_components.enova_power --cov-report=term-missing
+
+  canary:
+    # Early warning for the next Home Assistant release: runs the suite against
+    # the newest pytest-homeassistant, betas included, instead of the version
+    # pinned in requirements_test.txt. Daily cron and manual runs only, so it
+    # never blocks a push; a failure turns the daily run red, which GitHub emails.
+    if: >-
+      ${{ github.server_url == 'https://github.com'
+      && (github.event.schedule == '45 5 * * *' || github.event_name == 'workflow_dispatch') }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          # If a new HA release needs a newer Python, this job fails at install,
+          # and that is the signal to raise it here and in the tests job.
+          python-version: "3.14"
+      - run: python -m pip install --upgrade pip
+      - name: Install latest pytest-homeassistant (betas included)
+        run: |
+          grep -v '^pytest-homeassistant' requirements_test.txt > "$RUNNER_TEMP/canary.txt"
+          pip install -r "$RUNNER_TEMP/canary.txt" --pre "pytest-homeassistant[bluetooth]"
+          ha=$(pip show homeassistant | sed -n 's/^Version: //p')
+          echo "::notice title=Canary::Testing against Home Assistant $ha"
+          echo "Canary: Home Assistant **$ha**" >> "$GITHUB_STEP_SUMMARY"
+      - run: pytest
