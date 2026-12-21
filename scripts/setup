@@ -2,9 +2,9 @@
 # Bootstrap the local dev/test virtualenv.
 #
 # Creates .venv (gitignored) and installs the test requirements, which pull in
-# pytest-homeassistant-custom-component *and* a matching `homeassistant` (with
-# the `hass` CLI). So one venv both runs pytest and serves a live dev instance,
-# matching CI exactly. Safe to re-run any time to refresh dependencies.
+# pytest-homeassistant *and* the matching `homeassistant` (with the `hass` CLI).
+# So one venv both runs pytest and serves a live dev instance, matching CI
+# exactly. Safe to re-run any time to refresh dependencies.
 #
 # Uses `uv` when available (much faster on HA's large dependency tree, and it can
 # fetch Python 3.14 itself); otherwise falls back to stock venv + pip. Either way
@@ -21,6 +21,9 @@ if command -v uv >/dev/null 2>&1; then
   uv venv --python 3.14 .venv
   # shellcheck disable=SC1091
   source .venv/bin/activate
+  # The retired pytest-homeassistant-custom-component supplies overlapping
+  # fixtures; drop it from venvs created before the switch.
+  uv pip uninstall pytest-homeassistant-custom-component 2>/dev/null || true
   uv pip install -r requirements_test.txt
 else
   echo "uv not found — falling back to venv + pip (slower)."
@@ -43,6 +46,7 @@ PY
   # shellcheck disable=SC1091
   source .venv/bin/activate
   python -m pip install --upgrade pip wheel
+  pip uninstall -y pytest-homeassistant-custom-component 2>/dev/null || true
   pip install -r requirements_test.txt
 fi
 

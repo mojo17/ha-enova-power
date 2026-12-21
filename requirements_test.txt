@@ -1,6 +1,12 @@
-# Pulls in the matching Home Assistant + pytest plugins for testing custom
-# integrations. Pin to the HA version you target before submitting to core.
-pytest-homeassistant-custom-component
+# Home Assistant's own test fixtures for custom integrations, published from
+# home-assistant/core. Each release pins a matching `homeassistant` and its
+# test dependencies exactly, so bump this together with the HA version to test.
+# The [bluetooth] extra is needed even though we don't use Bluetooth: an autouse
+# fixture patches habluetooth.util.recover_adapter, which habluetooth 10 removed,
+# and only the extra pins habluetooth to the version HA ships.
+pytest-homeassistant[bluetooth]==2026.12.3
+# Coverage for CI and scripts/test (no longer bundled by the HA test package).
+pytest-cov
 
 # The integration's runtime dependency (manifest requirements are not
 # auto-installed in CI), kept in sync with manifest.json.
